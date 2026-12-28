@@ -34,7 +34,7 @@ final class KeyStripView: NSView {
         topRow.translatesAutoresizingMaskIntoConstraints = false
 
         // F1-F8
-        for key in [SpecialKey.f1, .f2, .f3, .f4, .f5, .f6, .f7, .f8] {
+        for key in [SpecialKey.f1, .f2, .f3, .f4, .f5, .f6, .f7, .f8, .stopRestore] {
             let btn = makeKeyButton(key)
             topRow.addArrangedSubview(btn)
             keyButtons.append(btn)
@@ -80,7 +80,7 @@ final class KeyStripView: NSView {
         let button = NSButton(title: key.rawValue, target: self, action: #selector(keyTapped(_:)))
         button.font = .monospacedSystemFont(ofSize: 9, weight: .medium)
         button.bezelStyle = .toolbar
-        button.tag = Int(key.petscii)
+        button.identifier = NSUserInterfaceItemIdentifier(key.rawValue)
         button.bezelColor = NSColor.black.withAlphaComponent(0.6)
         return button
     }
@@ -126,7 +126,8 @@ final class KeyStripView: NSView {
     // MARK: - Actions
 
     @objc private func keyTapped(_ sender: NSButton) {
-        forwarder?.sendKey(UInt8(sender.tag))
+        guard let value = sender.identifier?.rawValue, let key = SpecialKey(rawValue: value) else { return }
+        forwarder?.tap(key)
     }
 
     @objc private func menuTapped() {

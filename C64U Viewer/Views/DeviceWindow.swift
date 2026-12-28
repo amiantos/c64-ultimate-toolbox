@@ -5,6 +5,15 @@
 import AppKit
 
 final class DeviceWindow: NSWindow {
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyUp,
+           let controller = windowController as? DeviceWindowController,
+           controller.handleKeyUp(with: event) {
+            return
+        }
+        super.sendEvent(event)
+    }
+
     override func keyDown(with event: NSEvent) {
         if let controller = windowController as? DeviceWindowController,
            controller.handleKeyDown(with: event) {

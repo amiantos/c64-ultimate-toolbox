@@ -4,141 +4,130 @@
 
 import Foundation
 
+enum KeyboardTransition: String, Encodable {
+    case press, release, tap
+}
+
+@MainActor
 final class C64KeyboardForwarder {
     var isEnabled = false {
         didSet {
             if isEnabled {
-                startPolling()
+                recoverIfNeeded()
             } else {
-                stopPolling()
-                keyQueue.removeAll()
+                releaseHeldKeys()
             }
         }
     }
 
-    private let client: C64APIClient
-    private var keyQueue: [UInt8] = []
-    private var pollTimer: DispatchSourceTimer?
-    private var isSending = false
+    var onError: ((Error) -> Void)?
 
-    // C64 KERNAL keyboard buffer: $0277-$0280 (10 bytes max)
-    // Buffer counter: $00C6
-    private let bufferAddress = 0x0277
-    private let counterAddress = 0x00C6
+    private var recoveryKey: String { "keyboardRecovery-" + client.baseURL }
+    private let client: C64APIClient
+    private var held: [UInt16: [String]] = [:]
+    private var queue: [(inputs: [String], transition: KeyboardTransition)] = []
+    private var isSending = false
 
     init(client: C64APIClient) {
         self.client = client
+        recoverIfNeeded()
     }
 
-    deinit {
-        stopPolling()
+    func press(_ inputs: [String], code: UInt16) {
+        guard isEnabled, held[code] == nil else { return }
+        let active = Set(held.values.joined())
+        held[code] = inputs
+        enqueue(inputs.filter { !active.contains($0) }, .press)
     }
 
-    func sendKey(_ petscii: UInt8) {
-        keyQueue.append(petscii)
+    @discardableResult
+    func release(code: UInt16) -> Bool {
+        guard let inputs = held.removeValue(forKey: code) else { return false }
+        let active = Set(held.values.joined())
+        enqueue(inputs.reversed().filter { !active.contains($0) }, .release)
+        return true
     }
 
-    func handleKeyPress(_ characters: String) {
-        for char in characters {
-            if let petscii = charToPETSCII(char) {
-                sendKey(petscii)
-            }
-        }
+    func releaseHeldKeys() {
+        for code in Array(held.keys) { release(code: code) }
     }
 
-    func handleSpecialKey(_ key: SpecialKey) {
-        sendKey(key.petscii)
+    func tap(_ key: SpecialKey) {
+        guard isEnabled else { return }
+        let active = Set(held.values.joined())
+        enqueue(key.inputs.filter { !active.contains($0) }, .tap)
     }
 
-    // MARK: - Polling
-
-    private func startPolling() {
-        guard pollTimer == nil else { return }
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: .milliseconds(50))
-        timer.setEventHandler { [weak self] in
-            self?.pollAndInject()
-        }
-        timer.resume()
-        pollTimer = timer
+    private func enqueue(_ inputs: [String], _ transition: KeyboardTransition) {
+        guard !inputs.isEmpty else { return }
+        queue.append((inputs, transition))
+        startSending()
     }
 
-    private func stopPolling() {
-        pollTimer?.cancel()
-        pollTimer = nil
+    private func recoverIfNeeded() {
+        if UserDefaults.standard.bool(forKey: recoveryKey) { startSending() }
     }
 
-    private func pollAndInject() {
-        guard isEnabled, !keyQueue.isEmpty, !isSending else { return }
+    private func startSending() {
+        guard !isSending else { return }
         isSending = true
-
         Task {
             do {
-                // Read buffer counter
-                let counterData = try await client.readMem(address: counterAddress, length: 1)
-                guard let countByte = counterData.first else {
-                    isSending = false
-                    return
+                if UserDefaults.standard.bool(forKey: recoveryKey) {
+                    try await client.releaseAllInputs()
+                    UserDefaults.standard.removeObject(forKey: recoveryKey)
                 }
-                let count = Int(countByte)
-
-                // Only inject if buffer has space (max 10)
-                if count < 10, let petscii = keyQueue.first {
-                    keyQueue.removeFirst()
-
-                    // Write PETSCII byte to buffer at position
-                    let writeAddress = bufferAddress + count
-                    try await client.writeMemHex(address: writeAddress, dataHex: String(format: "%02X", petscii))
-
-                    // Increment buffer counter
-                    try await client.writeMemHex(address: counterAddress, dataHex: String(format: "%02X", count + 1))
+                while !queue.isEmpty {
+                    let event = queue.removeFirst()
+                    try await client.sendKeyboardInputs(event.inputs, transition: event.transition)
                 }
             } catch {
-                print("Keyboard inject error: \(error)")
-                print("  readMem address: \(String(format: "%04X", self.counterAddress))")
-                print("  writeMem address: \(String(format: "%04X", self.bufferAddress))")
-                print("  client baseURL: \(client.baseURL)")
+                if case C64APIError.inputUnavailable = error {
+                    UserDefaults.standard.removeObject(forKey: recoveryKey)
+                } else {
+                    UserDefaults.standard.set(true, forKey: recoveryKey)
+                }
+                held.removeAll()
+                queue.removeAll()
+                isEnabled = false
+                Log.error("Keyboard input failed: \(error.localizedDescription)")
+                onError?(error)
             }
             isSending = false
         }
     }
 
-    // MARK: - Character Mapping
-
-    private func charToPETSCII(_ char: Character) -> UInt8? {
-        // Uppercase letters → PETSCII uppercase ($C1-$DA)
-        if char.isUppercase, let ascii = char.asciiValue {
-            return ascii - 0x41 + 0xC1
-        }
-
-        // Lowercase letters → PETSCII lowercase ($41-$5A, which displays as uppercase in default mode)
-        if char.isLetter, let ascii = char.lowercased().first?.asciiValue {
-            return ascii - 0x61 + 0x41
-        }
-
-        // Numbers and common symbols map directly
-        if let ascii = char.asciiValue {
+    static func inputs(for character: Character) -> [String]? {
+        if let ascii = character.asciiValue {
             switch ascii {
-            case 0x20...0x3F: return ascii // space, digits, punctuation
-            case 0x5B: return 0x5B // [
-            case 0x5D: return 0x5D // ]
-            case 0x40: return 0x40 // @
+            case 65...90: return ["left_shift", character.lowercased()]
+            case 97...122, 48...57: return [String(character)]
             default: break
             }
         }
-
-        // Special character mappings
-        switch char {
-        case "\r", "\n": return 0x0D // RETURN
-        default: return nil
-        }
+        if let key = symbols[character] { return [key] }
+        if let key = shiftedSymbols[character] { return ["left_shift", key] }
+        return nil
     }
+
+    private static let symbols: [Character: String] = [
+        " ": "space", "+": "plus", "-": "minus", ".": "period", ":": "colon",
+        "@": "at", ",": "comma", "£": "pound", "*": "star", ";": "semicolon",
+        "=": "equals", "↑": "arrow_up", "←": "arrow_left", "/": "slash"
+    ]
+
+    private static let shiftedSymbols: [Character: String] = [
+        "!": "1", "\"": "2", "#": "3", "$": "4", "%": "5", "&": "6",
+        "'": "7", "(": "8", ")": "9", "[": "colon", "]": "semicolon",
+        "<": "comma", ">": "period", "?": "slash"
+    ]
 }
 
 // MARK: - Special Keys
 
 enum SpecialKey: String, CaseIterable, Identifiable {
     case runStop = "RUN/STOP"
+    case stopRestore = "RUN/STOP + RESTORE"
     case home = "HOME"
     case clr = "CLR"
     case instDel = "DEL"
@@ -162,29 +151,30 @@ enum SpecialKey: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var petscii: UInt8 {
+    var inputs: [String] {
         switch self {
-        case .runStop: return 0x03
-        case .home: return 0x13
-        case .clr: return 0x93
-        case .instDel: return 0x14
-        case .inst: return 0x94
-        case .f1: return 0x85
-        case .f2: return 0x89
-        case .f3: return 0x86
-        case .f4: return 0x8A
-        case .f5: return 0x87
-        case .f6: return 0x8B
-        case .f7: return 0x88
-        case .f8: return 0x8C
-        case .cursorUp: return 0x91
-        case .cursorDown: return 0x11
-        case .cursorLeft: return 0x9D
-        case .cursorRight: return 0x1D
-        case .pound: return 0x1C
-        case .upArrow: return 0x5E
-        case .leftArrow: return 0x5F
-        case .shiftReturn: return 0x8D
+        case .runStop: ["run_stop"]
+        case .stopRestore: ["run_stop", "restore"]
+        case .home: ["clr_home"]
+        case .clr: ["left_shift", "clr_home"]
+        case .instDel: ["inst_del"]
+        case .inst: ["left_shift", "inst_del"]
+        case .f1: ["f1"]
+        case .f2: ["left_shift", "f1"]
+        case .f3: ["f3"]
+        case .f4: ["left_shift", "f3"]
+        case .f5: ["f5"]
+        case .f6: ["left_shift", "f5"]
+        case .f7: ["f7"]
+        case .f8: ["left_shift", "f7"]
+        case .cursorUp: ["left_shift", "cursor_up_down"]
+        case .cursorDown: ["cursor_up_down"]
+        case .cursorLeft: ["left_shift", "cursor_left_right"]
+        case .cursorRight: ["cursor_left_right"]
+        case .pound: ["pound"]
+        case .upArrow: ["arrow_up"]
+        case .leftArrow: ["arrow_left"]
+        case .shiftReturn: ["left_shift", "return"]
         }
     }
 }
