@@ -42,7 +42,10 @@ Open `C64 Ultimate Toolbox.xcodeproj` in Xcode and build. No package dependencie
 
 ## Usage
 
-⚠️ For more detailed setup help check this: [Quick Start Guide](https://discuss.bradroot.me/t/c64-ultimate-toolbox-quick-start-guide/80)
+Connect your Ultimate device to your network, then choose a mode when you open a device:
+
+- **Toolbox Mode** — Enable **FTP File Service** and **Web Remote Control Service** in the device's Network Services menu, then connect to the device by its IP address.
+- **Viewer Mode** — In the Ultimate menu, press F1 and go to Streams, then enter your Mac's IP address under each stream. The app shows your Mac's IP address in the connection window.
 
 ## How It Works
 
@@ -54,11 +57,6 @@ The app communicates with the C64U over multiple channels:
 - **UDP port 11001** — Audio stream (16-bit stereo PCM at ~48kHz)
 
 Video frames are assembled from UDP packets, converted from the C64's 4-bit palette to RGBA, then rendered through a Metal CRT shader pipeline at the window's native resolution.
-
-## Links
-
-- [Quick Start Guide](https://discuss.bradroot.me/t/c64-ultimate-toolbox-quick-start-guide/80)
-- [Devlog](https://discuss.bradroot.me/t/c64u-viewer-c64-ultimate-toolbox-devlog/78)
 
 ## Get Help
 

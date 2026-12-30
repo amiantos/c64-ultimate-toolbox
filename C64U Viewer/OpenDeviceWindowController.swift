@@ -118,19 +118,12 @@ final class OpenDeviceWindowController: NSWindowController, NSWindowDelegate {
 
         // Help text
         let helpString = NSMutableAttributedString(
-            string: "To use Toolbox mode, your Ultimate device needs to be connected to Ethernet, and you need to enable FTP File Service and Web Remote Control Service in the Network Services menu. ",
+            string: "To use Toolbox mode, your Ultimate device needs to be connected to Ethernet, and you need to enable FTP File Service and Web Remote Control Service in the Network Services menu.",
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11),
                 .foregroundColor: NSColor.secondaryLabelColor,
             ]
         )
-        helpString.append(NSAttributedString(
-            string: "Learn more.",
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 11),
-                .link: URL(string: "https://discuss.bradroot.me/t/c64-ultimate-toolbox-quick-start-guide/80")!,
-            ]
-        ))
         let helpText = NSTextField(wrappingLabelWithString: "")
         helpText.attributedStringValue = helpString
         helpText.isSelectable = true
@@ -302,20 +295,12 @@ final class OpenDeviceWindowController: NSWindowController, NSWindowDelegate {
         // Help text
         let localIP = getLocalIPAddress() ?? "your IP"
         let helpString = NSMutableAttributedString(
-            string: "To use Viewer mode, you will need to enable the data streams on your Ultimate device and connect it to Ethernet. In the Ultimate Menu, press F1 and go to Streams. Under each stream you'll want to insert your Mac's IP address \(localIP). ",
+            string: "To use Viewer mode, you will need to enable the data streams on your Ultimate device and connect it to Ethernet. In the Ultimate Menu, press F1 and go to Streams. Under each stream you'll want to insert your Mac's IP address \(localIP).",
             attributes: [
                 .font: NSFont.systemFont(ofSize: 11),
                 .foregroundColor: NSColor.secondaryLabelColor,
             ]
         )
-        let learnMore = NSAttributedString(
-            string: "Learn more.",
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 11),
-                .link: URL(string: "https://discuss.bradroot.me/t/c64-ultimate-toolbox-quick-start-guide/80")!,
-            ]
-        )
-        helpString.append(learnMore)
 
         let helpText = NSTextField(wrappingLabelWithString: "")
         helpText.attributedStringValue = helpString
