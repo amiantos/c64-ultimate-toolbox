@@ -393,7 +393,7 @@ final class C64APIClient: Sendable {
         let data: Data
         do {
             data = try await post("/v1/machine:input", body: body, contentType: "application/json")
-        } catch C64APIError.httpError(let code) where code == 404 || code == 501 {
+        } catch C64APIError.httpError(let code, _) where code == 404 || code == 501 {
             // 404: firmware older than the input API (C64U before 1.2). 501: hardware without it.
             throw C64APIError.inputUnavailable
         }
@@ -449,6 +449,14 @@ final class C64APIClient: Sendable {
         return request
     }
 
+    /// The text of the `errors` array the firmware sends with a refused request, if there is one.
+    private static func deviceErrorMessage(in data: Data?) -> String? {
+        struct Reply: Decodable { let errors: [String] }
+        guard let data, let reply = try? JSONDecoder().decode(Reply.self, from: data),
+              !reply.errors.isEmpty else { return nil }
+        return reply.errors.joined(separator: " ")
+    }
+
     private func validateResponse(_ response: URLResponse, data: Data? = nil) throws {
         guard let http = response as? HTTPURLResponse else {
             Log.error("Invalid response (not HTTP)")
@@ -457,7 +465,7 @@ final class C64APIClient: Sendable {
         guard (200...299).contains(http.statusCode) else {
             let body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             Log.error("HTTP \(http.statusCode): \(http.url?.absoluteString ?? "?") — \(body)")
-            throw C64APIError.httpError(http.statusCode)
+            throw C64APIError.httpError(http.statusCode, message: Self.deviceErrorMessage(in: data))
         }
     }
 }
@@ -465,7 +473,8 @@ final class C64APIClient: Sendable {
 enum C64APIError: LocalizedError {
     case invalidResponse
     case inputUnavailable
-    case httpError(Int)
+    /// A refused request, with the reason the device gave for it when it gave one.
+    case httpError(Int, message: String? = nil)
 
     var errorDescription: String? {
         switch self {
@@ -473,8 +482,8 @@ enum C64APIError: LocalizedError {
             String(localized: "This device does not support REST keyboard input.", comment: "Device returned HTTP 404 or 501 for keyboard input.")
         case .invalidResponse:
             "Invalid response from device"
-        case .httpError(let code):
-            "HTTP error \(code)"
+        case .httpError(let code, let message):
+            message ?? "HTTP error \(code)"
         }
     }
 }

@@ -100,7 +100,7 @@ final class C64MouseForwarder {
                         if queued > Self.maxQueuedReports {
                             try await Task.sleep(for: .milliseconds(20 * (queued - Self.maxQueuedReports)))
                         }
-                    } catch C64APIError.httpError(429) {
+                    } catch C64APIError.httpError(429, _) {
                         // The device's report queue is full: drop this motion and let it drain.
                         try await Task.sleep(for: .milliseconds(200))
                     }
