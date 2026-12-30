@@ -16,6 +16,7 @@ final class C64Connection {
     var deviceInfo: DeviceInfo?
     var connectionError: String?
     var keyboardForwarder: C64KeyboardForwarder?
+    var joystickForwarder: C64JoystickForwarder?
 
     let presetManager = PresetManager()
     let recentConnections = RecentConnections()
@@ -151,6 +152,7 @@ final class C64Connection {
 
                 // Connection verified — start everything
                 keyboardForwarder = C64KeyboardForwarder(client: client)
+                joystickForwarder = C64JoystickForwarder(client: client)
                 videoReceiver.start(port: videoPort)
                 audioReceiver.start(port: audioPort)
                 audioPlayer.start()
@@ -204,6 +206,9 @@ final class C64Connection {
         connectionMode = nil
         keyboardForwarder?.isEnabled = false
         keyboardForwarder = nil
+        joystickForwarder?.isEnabled = false
+        joystickForwarder?.invalidate()
+        joystickForwarder = nil
         apiClient = nil
         deviceInfo = nil
         connectionError = nil
