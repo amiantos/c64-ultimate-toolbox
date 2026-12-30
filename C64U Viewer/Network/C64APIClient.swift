@@ -292,10 +292,26 @@ final class C64APIClient: Sendable {
                 [["r"], ["u"], ["n"], ["return"]]
             }
         }
+
+        /// The same command as PETSCII, for devices without the REST input API.
+        fileprivate var petscii: [UInt8] {
+            switch self {
+            case .loadFirstDiskProgram: Array("LOAD\"*\",8\r".utf8)
+            case .run: Array("RUN\r".utf8)
+            }
+        }
     }
 
+    /// Types a BASIC command, through the REST input API where the firmware has it and
+    /// through the KERNAL keyboard buffer ($0277, count in $00C6) where it does not.
     func typeCommand(_ command: BASICCommand) async throws {
-        try await sendInputEvents(command.keys.map { InputEvent(inputs: $0, transition: .tap) })
+        do {
+            try await sendInputEvents(command.keys.map { InputEvent(inputs: $0, transition: .tap) })
+        } catch C64APIError.inputUnavailable {
+            let bytes = command.petscii
+            try await writeMem(address: 0x0277, data: Data(bytes))
+            try await writeMem(address: 0x00C6, data: Data([UInt8(bytes.count)]))
+        }
     }
 
     func releaseAllInputs() async throws {
@@ -313,7 +329,8 @@ final class C64APIClient: Sendable {
         let data: Data
         do {
             data = try await post("/v1/machine:input", body: body, contentType: "application/json")
-        } catch C64APIError.httpError(501) {
+        } catch C64APIError.httpError(let code) where code == 404 || code == 501 {
+            // 404: firmware older than the input API (C64U before 1.2). 501: hardware without it.
             throw C64APIError.inputUnavailable
         }
         struct Reply: Decodable { let errors: [String] }
@@ -384,7 +401,7 @@ enum C64APIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .inputUnavailable:
-            String(localized: "This device does not support REST keyboard input.", comment: "Device returned HTTP 501 for keyboard input.")
+            String(localized: "This device does not support REST keyboard input.", comment: "Device returned HTTP 404 or 501 for keyboard input.")
         case .invalidResponse:
             "Invalid response from device"
         case .httpError(let code):

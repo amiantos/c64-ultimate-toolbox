@@ -120,7 +120,11 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
                   let mapped = C64KeyboardForwarder.inputs(for: character) else { return false }
             inputs = mapped
         }
-        if !event.isARepeat { forwarder.press(inputs, code: event.keyCode) }
+        if event.isARepeat {
+            forwarder.repeatPress(inputs)
+        } else {
+            forwarder.press(inputs, code: event.keyCode)
+        }
         return true
     }
 
@@ -342,7 +346,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
         } else {
             let alert = NSAlert()
             alert.messageText = "Keyboard Forwarding"
-            alert.informativeText = String(localized: "Keyboard forwarding sends key presses and releases to the C64. It requires firmware that supports the REST input API.", comment: "Explanation shown when enabling C64 keyboard forwarding.")
+            alert.informativeText = String(localized: "Keyboard forwarding sends your key presses to the C64. On firmware 1.2 or newer, keys behave like the real keyboard and work in games and the Ultimate menu. Older firmware uses the KERNAL keyboard buffer instead, which works in BASIC but not in most games.", comment: "Explanation shown when enabling C64 keyboard forwarding.")
             alert.addButton(withTitle: "Enable")
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() == .alertFirstButtonReturn {
