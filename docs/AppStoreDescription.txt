@@ -29,13 +29,16 @@ In Toolbox Mode, a full toolbar gives you direct access to:
 - Reset, reboot, or power off the machine
 - Access the Ultimate menu
 - Pause and resume the machine
-- Forward your Mac keyboard to the C64 for remote typing
+- Forward your Mac keyboard, game controllers, and mouse to the C64
 
 -- Remote Monitor --
 Access an interactive debug monitor for your C64U. Read and write memory, inspect machine state, and issue commands directly from the app.
 
 -- Keyboard Forwarding --
-Type on your Mac keyboard and have it appear on the C64 in real time. An on-screen key strip provides C64-specific keys like F1-F8, RUN/STOP, CLR/HOME, and cursor keys. Works with BASIC and programs that read input through the KERNAL.
+Your Mac keyboard becomes the C64 keyboard. An on-screen key strip provides C64-specific keys like F1-F8, RUN/STOP, CLR/HOME, and cursor keys. On firmware 1.2 or newer, keys can be held down and work in games and in the Ultimate menu. On older firmware, typing works with BASIC and programs that read input through the KERNAL.
+
+-- Joystick and Mouse --
+Play C64 games from your Mac. Use the arrow keys and Space as a joystick, or connect an Xbox, PlayStation, or other game controller — keyboard and controller work at the same time, and a second controller drives the other control port. Capture your Mac's mouse to use it as a Commodore 1351 mouse. Joystick forwarding requires firmware 1.2 or newer, and mouse forwarding requires 1.2.1 or newer.
 
 -- Capture --
 Take PNG screenshots or record video with all CRT effects baked in. Recordings are saved as MOV files with H.264 video and synchronized audio.
@@ -51,6 +54,8 @@ Create and save your own CRT presets with 13 independently adjustable shader par
 - Real-time video and audio streaming over your local network
 - REST API integration with device info, file runners, and machine control
 - Keyboard forwarding with on-screen C64 key strip
+- Joystick forwarding from the keyboard and game controllers
+- Mouse forwarding with pointer capture
 - Automatic network scanning to discover devices on your LAN
 - 8 built-in CRT effect presets with full customization
 - Unlimited custom presets
@@ -66,6 +71,18 @@ Create and save your own CRT presets with 13 independently adjustable shader par
 - A Commodore 64 Ultimate device on your local network
 - macOS 26 or later
 - Toolbox Mode requires FTP File Service and Web Remote Control Service enabled on the device
+
+--
+
+# What's New in Version 2.1
+
+C64 Ultimate Toolbox 2.1 uses the new input features of Commodore 64 Ultimate firmware 1.2:
+
+- Better Keyboard Forwarding: On firmware 1.2 or newer, your keys are pressed and released like the real keyboard, so you can hold them down, and they work in games and in the Ultimate menu. Page Up is RESTORE, and the key strip has a RUN/STOP + RESTORE button. Older firmware keeps working as before.
+- Joystick Forwarding: Use the arrow keys and Space as a joystick, or connect an Xbox, PlayStation, or other game controller. Keyboard and controller work at the same time, and a second controller drives the other control port. Requires firmware 1.2 or newer.
+- Mouse Forwarding: Click the picture to capture your mouse and use it as a Commodore 1351 mouse. Press Control-Option to release it. Requires firmware 1.2.1 or newer.
+- Clearer Errors: When the device refuses a request, the app now shows the reason the device gave.
+- Bug fixes in the debug monitor and SID file uploads.
 
 --
 

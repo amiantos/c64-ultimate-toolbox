@@ -19,7 +19,9 @@ Demo Video (Recorded for App Review): [https://youtu.be/_2wJO2wOGm8](https://you
 - **8 built-in presets** — Clean, Home CRT, P3 Amber, P1 Green, Crisp, Warm Glow, Old TV, Arcade
 - **Custom presets** — Save, modify, and delete your own CRT configurations
 - **Device control** — Start/stop streams, load SID/MOD/PRG/CRT files, mount disk images, reset/reboot/power off, pause/resume, access the Ultimate menu
-- **Keyboard forwarding** — Type on your Mac keyboard and have it appear on the C64, with an on-screen strip for C64-specific keys
+- **Keyboard forwarding** — Your Mac keyboard becomes the C64 keyboard, with an on-screen strip for C64-specific keys. On firmware 1.2 or newer, keys can be held and work in games and the Ultimate menu.
+- **Joystick forwarding** — Play with the arrow keys and Space, or with an Xbox, PlayStation, or other game controller. Two controllers drive both control ports.
+- **Mouse forwarding** — Capture your Mac's mouse and use it as a Commodore 1351 mouse
 - **Auto device discovery** — Automatically scans your network to find Ultimate devices with service status and password indicators
 - **Screenshot and video recording** — Capture the CRT-processed output with synchronized audio
 - **Password support** — Connect to password-protected devices with saved credentials
@@ -31,6 +33,7 @@ Demo Video (Recorded for App Review): [https://youtu.be/_2wJO2wOGm8](https://you
 - Xcode 26 (to build from source)
 - A Commodore 64 Ultimate device on the local network
 - Toolbox Mode requires FTP File Service and Web Remote Control Service enabled on the device
+- Joystick forwarding requires C64 Ultimate firmware 1.2 or newer, and mouse forwarding requires 1.2.1 or newer. Keyboard forwarding works on older firmware too, in BASIC and programs that read keys through the KERNAL.
 
 ## Download
 - [Download C64 Ultimate Toolbox v2.0.1 for macOS 15 and later](https://amiantos.s3.amazonaws.com/c64-ultimate-toolbox-v2.0.1.zip)
@@ -51,7 +54,7 @@ Connect your Ultimate device to your network, then choose a mode when you open a
 
 The app communicates with the C64U over multiple channels:
 
-- **HTTP REST API** — Device info, stream control, file loading, machine control, keyboard injection (Toolbox Mode)
+- **HTTP REST API** — Device info, stream control, file loading, machine control, and keyboard, joystick, and mouse input (Toolbox Mode)
 - **FTP** — File browsing, upload, download, and management (Toolbox Mode)
 - **UDP port 11000** — Video stream (4-bit indexed color, converted to RGBA)
 - **UDP port 11001** — Audio stream (16-bit stereo PCM at ~48kHz)
