@@ -42,7 +42,10 @@ Open `C64 Ultimate Toolbox.xcodeproj` in Xcode and build. No package dependencie
 
 ## Usage
 
-⚠️ For more detailed setup help check this: [Quick Start Guide](https://discuss.bradroot.me/t/c64-ultimate-toolbox-quick-start-guide/80)
+Connect your Ultimate device to your network, then choose a mode when you open a device:
+
+- **Toolbox Mode** — Enable **FTP File Service** and **Web Remote Control Service** in the device's Network Services menu, then connect to the device by its IP address.
+- **Viewer Mode** — In the Ultimate menu, press F1 and go to Streams, then enter your Mac's IP address under each stream. The app shows your Mac's IP address in the connection window.
 
 ## How It Works
 
@@ -55,11 +58,10 @@ The app communicates with the C64U over multiple channels:
 
 Video frames are assembled from UDP packets, converted from the C64's 4-bit palette to RGBA, then rendered through a Metal CRT shader pipeline at the window's native resolution.
 
-## Links
+## Get Help
 
-- [Quick Start Guide](https://discuss.bradroot.me/t/c64-ultimate-toolbox-quick-start-guide/80)
-- [Devlog](https://discuss.bradroot.me/t/c64u-viewer-c64-ultimate-toolbox-devlog/78)
-- [Support Forum](https://discuss.bradroot.me/tags/c/projects/13/c64-ultimate-toolbox/36)
+- Feel free to [post an issue](https://github.com/amiantos/c64-ultimate-toolbox/issues/new) if you need help or have a feature suggestion.
+- [Chat in **#amiantos**](https://web.libera.chat/#amiantos) on Libera.Chat. Yes, IRC! In 2026!
 
 ## License
 
