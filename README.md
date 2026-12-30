@@ -61,7 +61,7 @@ Video frames are assembled from UDP packets, converted from the C64's 4-bit pale
 ## Get Help
 
 - Feel free to [post an issue](https://github.com/amiantos/c64-ultimate-toolbox/issues/new) if you need help or have a feature suggestion.
-- [Chat in **#amiantos**](https://web.libera.chat/#amiantos) on Libera.Chat. Yes, IRC! In 2026!
+- [Chat in **#amiantos**](https://web.libera.chat/#amiantos) on Libera.Chat. Yes, IRC! In 2027!
 
 ## License
 
