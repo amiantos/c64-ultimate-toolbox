@@ -59,7 +59,11 @@ Video frames are assembled from UDP packets, converted from the C64's 4-bit pale
 
 - [Quick Start Guide](https://discuss.bradroot.me/t/c64-ultimate-toolbox-quick-start-guide/80)
 - [Devlog](https://discuss.bradroot.me/t/c64u-viewer-c64-ultimate-toolbox-devlog/78)
-- [Support Forum](https://discuss.bradroot.me/tags/c/projects/13/c64-ultimate-toolbox/36)
+
+## Get Help
+
+- Feel free to [post an issue](https://github.com/amiantos/c64-ultimate-toolbox/issues/new) if you need help or have a feature suggestion.
+- [Chat in **#amiantos**](https://web.libera.chat/#amiantos) on Libera.Chat. Yes, IRC! In 2026!
 
 ## License
 
