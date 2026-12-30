@@ -92,6 +92,20 @@ final class VideoViewController: NSViewController {
         }
     }
 
+    // MARK: - Mouse Forwarding
+
+    /// Width of the picture on screen, for scaling Mac pointer movement to C64 pixels.
+    var videoWidth: CGFloat { mtkView.frame.width }
+
+    /// Whether a point in window coordinates is on the picture and not on the key strip over it.
+    func videoContains(windowPoint: NSPoint) -> Bool {
+        if let strip = keyStripView, !strip.isHidden,
+           strip.bounds.contains(strip.convert(windowPoint, from: nil)) {
+            return false
+        }
+        return mtkView.bounds.contains(mtkView.convert(windowPoint, from: nil))
+    }
+
     // MARK: - Layout
 
     private func layoutMTKView() {

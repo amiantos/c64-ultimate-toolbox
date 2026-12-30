@@ -158,6 +158,12 @@ final class C64JoystickForwarder {
         return inputs
     }
 
+    /// The C64 dropped what this API was holding (a `release_all` from elsewhere); send it again.
+    func resendState() {
+        sent = [1: [], 2: []]
+        sync()
+    }
+
     // MARK: - Sending
 
     /// What each port should be holding right now.

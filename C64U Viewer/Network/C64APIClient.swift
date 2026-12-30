@@ -327,6 +327,43 @@ final class C64APIClient: Sendable {
         })
     }
 
+    struct MouseUpdate {
+        /// Relative motion in mouse counts, -127...127; positive is right and down.
+        var moveX = 0
+        var moveY = 0
+        /// Wheel detents, -64...64; positive turns away from the user.
+        var wheel = 0
+        /// Buttons (`left`, `right`, `middle`) that went down or up.
+        var pressed: [String] = []
+        var released: [String] = []
+
+        var isEmpty: Bool {
+            moveX == 0 && moveY == 0 && wheel == 0 && pressed.isEmpty && released.isEmpty
+        }
+    }
+
+    /// Sends one step of mouse input and returns how many mouse reports the device still has queued.
+    /// Motion goes first, because the buttons changed after the pointer got where it is.
+    @discardableResult
+    func sendMouseUpdate(_ update: MouseUpdate) async throws -> Int {
+        var events: [InputEvent] = []
+        if update.moveX != 0 || update.moveY != 0 {
+            events.append(InputEvent(kind: "mouse", move: .init(x: update.moveX == 0 ? nil : update.moveX,
+                                                                 y: update.moveY == 0 ? nil : update.moveY)))
+        }
+        if update.wheel != 0 {
+            events.append(InputEvent(kind: "mouse", wheel: .init(vertical: update.wheel)))
+        }
+        if !update.released.isEmpty {
+            events.append(InputEvent(kind: "mouse", inputs: update.released, transition: .release))
+        }
+        if !update.pressed.isEmpty {
+            events.append(InputEvent(kind: "mouse", inputs: update.pressed, transition: .press))
+        }
+        guard !events.isEmpty else { return 0 }
+        return try await sendInputEvents(events)
+    }
+
     func releaseAllInputs() async throws {
         try await sendInputEvents([InputEvent(kind: "release_all")])
     }
@@ -336,9 +373,22 @@ final class C64APIClient: Sendable {
         var inputs: [String]?
         var transition: KeyboardTransition?
         var port: Int?
+        var move: Move?
+        var wheel: Wheel?
+
+        struct Move: Encodable {
+            var x: Int?
+            var y: Int?
+        }
+
+        struct Wheel: Encodable {
+            var vertical: Int?
+        }
     }
 
-    private func sendInputEvents(_ events: [InputEvent]) async throws {
+    /// Returns the number of mouse reports the device still has queued.
+    @discardableResult
+    private func sendInputEvents(_ events: [InputEvent]) async throws -> Int {
         let body = try JSONEncoder().encode(["events": events])
         let data: Data
         do {
@@ -347,12 +397,17 @@ final class C64APIClient: Sendable {
             // 404: firmware older than the input API (C64U before 1.2). 501: hardware without it.
             throw C64APIError.inputUnavailable
         }
-        struct Reply: Decodable { let errors: [String] }
+        struct Reply: Decodable {
+            struct Mouse: Decodable { let pending: Int? }
+            let errors: [String]
+            let mouse: Mouse?
+        }
         let reply = try JSONDecoder().decode(Reply.self, from: data)
         if !reply.errors.isEmpty {
             throw NSError(domain: "C64KeyboardInput", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: reply.errors.joined(separator: ", ")])
         }
+        return reply.mouse?.pending ?? 0
     }
 
     // MARK: - HTTP Helpers
