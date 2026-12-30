@@ -19,6 +19,9 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
     private var videoViewController: VideoViewController!
     private var inspectorItem: NSSplitViewItem?
     private var debugPanelItem: NSSplitViewItem?
+    private var mouseMonitor: Any?
+    private var isMouseCaptured = false
+    private var acceptedMouseMovedEvents = false
 
     init(connection: C64Connection) {
         self.connection = connection
@@ -101,6 +104,20 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
             self?.refreshToolbarItem(.joystick)
         }
         restoreJoystickState()
+
+        connection.mouseForwarder?.onError = { [weak self] error in
+            guard let self, let window = self.window, self.connection.isConnected else { return }
+            self.setMouseForwarding(false)
+            let alert = NSAlert()
+            if case C64APIError.inputUnavailable = error {
+                alert.messageText = "Mouse Forwarding Unavailable"
+                alert.informativeText = "This device's firmware cannot take mouse input over the network. On a Commodore 64 Ultimate, update to firmware 1.2.1 or newer."
+            } else {
+                alert.messageText = "Mouse forwarding stopped"
+                alert.informativeText = error.localizedDescription
+            }
+            alert.beginSheetModal(for: window)
+        }
     }
 
     // MARK: - Keyboard Forwarding
@@ -161,6 +178,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
     func windowDidResignKey(_ notification: Notification) {
         connection.keyboardForwarder?.releaseHeldKeys()
         connection.joystickForwarder?.isWindowActive = false
+        releaseMouseCapture()
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -244,7 +262,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
                 .flexibleSpace,
                 .newScratchpad, .runFile,
                 .flexibleSpace,
-                .keyboard, .joystick,
+                .keyboard, .joystick, .mouse,
                 .flexibleSpace,
                 .takeScreenshot, .toggleRecording,
                 .flexibleSpace,
@@ -270,7 +288,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
             .toggleSidebar, .sidebarTrackingSeparator,
-            .newScratchpad, .runFile, .keyboard, .joystick,
+            .newScratchpad, .runFile, .keyboard, .joystick, .mouse,
             .flexibleSpace,
             .pauseResume, .resetMachine, .rebootMachine, .powerOff,
             .toggleDebugPanel, .takeScreenshot, .toggleRecording,
@@ -300,6 +318,9 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
             item.image = NSImage(systemSymbolName: isOn ? "gamecontroller.fill" : "gamecontroller", accessibilityDescription: "Send Joystick")
             item.menu = makeJoystickMenu()
             return item
+        case .mouse:
+            let isOn = connection.mouseForwarder?.isEnabled == true
+            return makeToolbarItem(itemIdentifier, label: "Send Mouse", icon: isOn ? "computermouse.fill" : "computermouse", action: #selector(toggleMouse))
         case .resetMachine:
             return makeToolbarItem(itemIdentifier, label: "Reset", icon: "arrow.counterclockwise", action: #selector(resetTapped))
         case .rebootMachine:
@@ -486,6 +507,113 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
         refreshToolbarItem(.joystick)
     }
 
+    // MARK: - Mouse Forwarding
+
+    @objc private func toggleMouse() {
+        guard let forwarder = connection.mouseForwarder else { return }
+        if forwarder.isEnabled {
+            setMouseForwarding(false)
+        } else if connection.keyboardForwarder?.usesKernalBuffer == true {
+            // The keyboard forwarder already found that this firmware has no input API.
+            forwarder.onError?(C64APIError.inputUnavailable)
+        } else if UserDefaults.standard.bool(forKey: "c64_mouse_info_shown") {
+            setMouseForwarding(true)
+        } else {
+            let alert = NSAlert()
+            alert.messageText = "Mouse Forwarding"
+            alert.informativeText = "Your mouse becomes a Commodore 1351 mouse in control port 1. Click the picture to capture the pointer, and press Control-Option to release it."
+            alert.addButton(withTitle: "Enable")
+            alert.addButton(withTitle: "Cancel")
+            if alert.runModal() == .alertFirstButtonReturn {
+                UserDefaults.standard.set(true, forKey: "c64_mouse_info_shown")
+                setMouseForwarding(true)
+            }
+        }
+    }
+
+    private func setMouseForwarding(_ enabled: Bool) {
+        if enabled {
+            connection.mouseForwarder?.isEnabled = true
+            if mouseMonitor == nil {
+                let events: NSEvent.EventTypeMask = [
+                    .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged,
+                    .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp,
+                    .otherMouseDown, .otherMouseUp, .scrollWheel, .flagsChanged,
+                ]
+                mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
+                    guard let self else { return event }
+                    return self.handleMouseEvent(event)
+                }
+            }
+        } else {
+            releaseMouseCapture()
+            if let mouseMonitor {
+                NSEvent.removeMonitor(mouseMonitor)
+                self.mouseMonitor = nil
+            }
+            connection.mouseForwarder?.isEnabled = false
+        }
+        refreshToolbarItem(.mouse)
+    }
+
+    /// Returns nil for events that went to the C64 mouse, so the app does not act on them too.
+    private func handleMouseEvent(_ event: NSEvent) -> NSEvent? {
+        guard let window, let forwarder = connection.mouseForwarder else { return event }
+
+        guard isMouseCaptured else {
+            // A click on the picture captures the pointer.
+            if event.type == .leftMouseDown, event.window === window, window.isKeyWindow,
+               videoViewController.videoContains(windowPoint: event.locationInWindow) {
+                captureMouse()
+                return nil
+            }
+            return event
+        }
+
+        switch event.type {
+        case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged:
+            // Scale so that crossing the picture on the Mac crosses the C64 screen (384 pixels wide).
+            let scale = 384.0 / max(videoViewController.videoWidth, 1)
+            forwarder.move(dx: event.deltaX * scale, dy: event.deltaY * scale)
+        case .leftMouseDown: forwarder.setButton("left", isDown: true)
+        case .leftMouseUp: forwarder.setButton("left", isDown: false)
+        case .rightMouseDown: forwarder.setButton("right", isDown: true)
+        case .rightMouseUp: forwarder.setButton("right", isDown: false)
+        case .otherMouseDown: forwarder.setButton("middle", isDown: true)
+        case .otherMouseUp: forwarder.setButton("middle", isDown: false)
+        case .scrollWheel:
+            // A trackpad reports many small steps; treat about 10 points as one wheel detent.
+            forwarder.scroll(event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 10 : event.scrollingDeltaY)
+        case .flagsChanged:
+            if event.modifierFlags.isSuperset(of: [.control, .option]) { releaseMouseCapture() }
+            return event
+        default:
+            return event
+        }
+        return nil
+    }
+
+    private func captureMouse() {
+        guard !isMouseCaptured, let window else { return }
+        isMouseCaptured = true
+        acceptedMouseMovedEvents = window.acceptsMouseMovedEvents
+        window.acceptsMouseMovedEvents = true
+        // Freeze the Mac pointer in place and hide it; movement still arrives as deltas.
+        CGAssociateMouseAndMouseCursorPosition(0)
+        NSCursor.hide()
+        window.subtitle = "Press ⌃⌥ to release the mouse"
+    }
+
+    private func releaseMouseCapture() {
+        guard isMouseCaptured else { return }
+        isMouseCaptured = false
+        CGAssociateMouseAndMouseCursorPosition(1)
+        NSCursor.unhide()
+        window?.acceptsMouseMovedEvents = acceptedMouseMovedEvents
+        window?.subtitle = ""
+        connection.mouseForwarder?.releaseButtons()
+    }
+
     private var keyboardStateKey: String? {
         guard let client = connection.apiClient else { return nil }
         return "keyboard_enabled-\(client.baseURL)"
@@ -619,6 +747,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
 
 extension DeviceWindowController: NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
+        setMouseForwarding(false)
         connection.disconnect()
         delegate?.deviceWindowDidClose(self)
     }
@@ -635,6 +764,7 @@ extension NSToolbarItem.Identifier {
     static let runFile = NSToolbarItem.Identifier("runFile")
     static let keyboard = NSToolbarItem.Identifier("keyboard")
     static let joystick = NSToolbarItem.Identifier("joystick")
+    static let mouse = NSToolbarItem.Identifier("mouse")
     static let resetMachine = NSToolbarItem.Identifier("resetMachine")
     static let rebootMachine = NSToolbarItem.Identifier("rebootMachine")
     static let powerOff = NSToolbarItem.Identifier("powerOff")
