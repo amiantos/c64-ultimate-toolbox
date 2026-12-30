@@ -571,19 +571,9 @@ final class FileManagerViewController: NSViewController, NSOutlineViewDataSource
                 try await client.mountDisk(drive: "a", imagePath: entry.path)
                 NotificationCenter.default.post(name: .driveStatusDidChange, object: nil)
 
-                let loadBytes: [UInt8] = [
-                    0x4C, 0x4F, 0x41, 0x44,  // LOAD
-                    0x22, 0x2A, 0x22, 0x2C,  // "*",
-                    0x38,                    // 8
-                    0x0D,                    // RETURN
-                ]
-                try await client.writeMem(address: 0x0277, data: Data(loadBytes))
-                try await client.writeMem(address: 0x00C6, data: Data([UInt8(loadBytes.count)]))
-
+                try await client.typeCommand(.loadFirstDiskProgram)
                 try await Task.sleep(for: .seconds(3))
-                let runBytes: [UInt8] = [0x52, 0x55, 0x4E, 0x0D]  // RUN + RETURN
-                try await client.writeMem(address: 0x0277, data: Data(runBytes))
-                try await client.writeMem(address: 0x00C6, data: Data([UInt8(runBytes.count)]))
+                try await client.typeCommand(.run)
 
                 statusLabel.stringValue = "Loading \(entry.name)"
 

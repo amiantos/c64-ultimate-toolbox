@@ -71,6 +71,16 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
             self?.connection.machineAction(.menuButton)
         }
 
+        connection.keyboardForwarder?.onError = { [weak self] error in
+            guard let self, let window = self.window, self.connection.isConnected else { return }
+            self.videoViewController.setKeyboardStripVisible(false)
+            self.saveKeyboardState(enabled: false)
+            self.refreshToolbarItem(.keyboard)
+            let alert = NSAlert()
+            alert.messageText = String(localized: "Keyboard forwarding stopped", comment: "Title after a REST keyboard request failed.")
+            alert.informativeText = error.localizedDescription
+            alert.beginSheetModal(for: window)
+        }
         restoreKeyboardState()
     }
 
@@ -84,31 +94,48 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
         // Leave menu shortcuts to the menu bar rather than typing them on the C64.
         guard !event.modifierFlags.contains(.command) else { return false }
 
-        switch Int(event.keyCode) {
-        case 36: forwarder.sendKey(0x0D); return true // Return
-        case 51: forwarder.sendKey(0x14); return true // Delete
-        case 53: forwarder.sendKey(0x03); return true // Escape → RUN/STOP
-        case 126: forwarder.sendKey(0x91); return true // Up
-        case 125: forwarder.sendKey(0x11); return true // Down
-        case 123: forwarder.sendKey(0x9D); return true // Left
-        case 124: forwarder.sendKey(0x1D); return true // Right
-        case 115: // Home
-            if event.modifierFlags.contains(.shift) {
-                forwarder.sendKey(0x93) // CLR
-            } else {
-                forwarder.sendKey(0x13) // HOME
-            }
-            return true
-        default: break
+        let shifted = event.modifierFlags.contains(.shift)
+        let inputs: [String]
+        switch event.keyCode {
+        case 36, 76: inputs = shifted ? SpecialKey.shiftReturn.inputs : ["return"]
+        case 51: inputs = (shifted ? SpecialKey.inst : .instDel).inputs
+        case 53: inputs = SpecialKey.runStop.inputs
+        case 116: inputs = ["restore"] // Page Up
+        case 126: inputs = SpecialKey.cursorUp.inputs
+        case 125: inputs = SpecialKey.cursorDown.inputs
+        case 123: inputs = SpecialKey.cursorLeft.inputs
+        case 124: inputs = SpecialKey.cursorRight.inputs
+        case 115: inputs = (shifted ? SpecialKey.clr : .home).inputs
+        case 122: inputs = SpecialKey.f1.inputs
+        case 120: inputs = SpecialKey.f2.inputs
+        case 99: inputs = SpecialKey.f3.inputs
+        case 118: inputs = SpecialKey.f4.inputs
+        case 96: inputs = SpecialKey.f5.inputs
+        case 97: inputs = SpecialKey.f6.inputs
+        case 98: inputs = SpecialKey.f7.inputs
+        case 100: inputs = SpecialKey.f8.inputs
+        default:
+            guard let characters = event.characters, characters.count == 1,
+                  let character = characters.first,
+                  let mapped = C64KeyboardForwarder.inputs(for: character) else { return false }
+            inputs = mapped
         }
-
-        if let chars = event.characters, !chars.isEmpty {
-            forwarder.handleKeyPress(chars)
-            return true
+        if event.isARepeat {
+            forwarder.repeatPress(inputs)
+        } else {
+            forwarder.press(inputs, code: event.keyCode)
         }
-
-        return false
+        return true
     }
+
+    func handleKeyUp(with event: NSEvent) -> Bool {
+        connection.keyboardForwarder?.release(code: event.keyCode) == true
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        connection.keyboardForwarder?.releaseHeldKeys()
+    }
+
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
@@ -319,7 +346,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
         } else {
             let alert = NSAlert()
             alert.messageText = "Keyboard Forwarding"
-            alert.informativeText = "Keyboard input is forwarded to the C64 via the KERNAL keyboard buffer. This works with BASIC and programs that read input through the KERNAL, but does not work in the Ultimate menu or with most games that read the keyboard hardware directly."
+            alert.informativeText = String(localized: "Keyboard forwarding sends your key presses to the C64. On firmware 1.2 or newer, keys behave like the real keyboard and work in games and the Ultimate menu. Older firmware uses the KERNAL keyboard buffer instead, which works in BASIC but not in most games.", comment: "Explanation shown when enabling C64 keyboard forwarding.")
             alert.addButton(withTitle: "Enable")
             alert.addButton(withTitle: "Cancel")
             if alert.runModal() == .alertFirstButtonReturn {

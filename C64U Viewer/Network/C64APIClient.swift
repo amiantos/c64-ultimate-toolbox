@@ -8,7 +8,7 @@ struct DeviceInfo: Codable, Sendable {
     let product: String
     let firmwareVersion: String
     let fpgaVersion: String
-    let coreVersion: String
+    let coreVersion: String?
     let hostname: String
     let uniqueId: String?
 
@@ -61,7 +61,13 @@ final class C64APIClient: Sendable {
     // MARK: - Runners
 
     func runSID(data: Data) async throws {
-        try await post("/v1/runners:sidplay", body: data)
+        let boundary = UUID().uuidString
+        var body = Data("--\(boundary)\r\n".utf8)
+        body.append(Data("Content-Disposition: form-data; name=\"file\"; filename=\"upload.sid\"\r\n".utf8))
+        body.append(Data("Content-Type: application/octet-stream\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        try await post("/v1/runners:sidplay", body: body, contentType: "multipart/form-data; boundary=\(boundary)")
     }
 
     func runMOD(data: Data) async throws {
@@ -270,6 +276,71 @@ final class C64APIClient: Sendable {
         try await put("/v1/machine:writemem?address=\(addrHex)&data=\(dataHex)")
     }
 
+    func sendKeyboardInputs(_ inputs: [String], transition: KeyboardTransition) async throws {
+        try await sendInputEvents([InputEvent(inputs: inputs, transition: transition)])
+    }
+
+    enum BASICCommand {
+        case loadFirstDiskProgram, run
+
+        fileprivate var keys: [[String]] {
+            switch self {
+            case .loadFirstDiskProgram:
+                [["l"], ["o"], ["a"], ["d"], ["left_shift", "2"], ["star"],
+                 ["left_shift", "2"], ["comma"], ["8"], ["return"]]
+            case .run:
+                [["r"], ["u"], ["n"], ["return"]]
+            }
+        }
+
+        /// The same command as PETSCII, for devices without the REST input API.
+        fileprivate var petscii: [UInt8] {
+            switch self {
+            case .loadFirstDiskProgram: Array("LOAD\"*\",8\r".utf8)
+            case .run: Array("RUN\r".utf8)
+            }
+        }
+    }
+
+    /// Types a BASIC command, through the REST input API where the firmware has it and
+    /// through the KERNAL keyboard buffer ($0277, count in $00C6) where it does not.
+    func typeCommand(_ command: BASICCommand) async throws {
+        do {
+            try await sendInputEvents(command.keys.map { InputEvent(inputs: $0, transition: .tap) })
+        } catch C64APIError.inputUnavailable {
+            let bytes = command.petscii
+            try await writeMem(address: 0x0277, data: Data(bytes))
+            try await writeMem(address: 0x00C6, data: Data([UInt8(bytes.count)]))
+        }
+    }
+
+    func releaseAllInputs() async throws {
+        try await sendInputEvents([InputEvent(kind: "release_all")])
+    }
+
+    private struct InputEvent: Encodable {
+        var kind = "keyboard"
+        var inputs: [String]?
+        var transition: KeyboardTransition?
+    }
+
+    private func sendInputEvents(_ events: [InputEvent]) async throws {
+        let body = try JSONEncoder().encode(["events": events])
+        let data: Data
+        do {
+            data = try await post("/v1/machine:input", body: body, contentType: "application/json")
+        } catch C64APIError.httpError(let code) where code == 404 || code == 501 {
+            // 404: firmware older than the input API (C64U before 1.2). 501: hardware without it.
+            throw C64APIError.inputUnavailable
+        }
+        struct Reply: Decodable { let errors: [String] }
+        let reply = try JSONDecoder().decode(Reply.self, from: data)
+        if !reply.errors.isEmpty {
+            throw NSError(domain: "C64KeyboardInput", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: reply.errors.joined(separator: ", ")])
+        }
+    }
+
     // MARK: - HTTP Helpers
 
     @discardableResult
@@ -289,10 +360,10 @@ final class C64APIClient: Sendable {
     }
 
     @discardableResult
-    private func post(_ path: String, body: Data) async throws -> Data {
+    private func post(_ path: String, body: Data, contentType: String = "application/octet-stream") async throws -> Data {
         var request = makeRequest(path, method: "POST")
         request.httpBody = body
-        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
         let (data, response) = try await URLSession.shared.data(for: request)
         try validateResponse(response, data: data)
         return data
@@ -324,10 +395,13 @@ final class C64APIClient: Sendable {
 
 enum C64APIError: LocalizedError {
     case invalidResponse
+    case inputUnavailable
     case httpError(Int)
 
     var errorDescription: String? {
         switch self {
+        case .inputUnavailable:
+            String(localized: "This device does not support REST keyboard input.", comment: "Device returned HTTP 404 or 501 for keyboard input.")
         case .invalidResponse:
             "Invalid response from device"
         case .httpError(let code):
