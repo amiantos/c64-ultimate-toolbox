@@ -82,17 +82,41 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
             alert.beginSheetModal(for: window)
         }
         restoreKeyboardState()
+
+        connection.joystickForwarder?.onError = { [weak self] error in
+            guard let self, let window = self.window, self.connection.isConnected else { return }
+            self.saveJoystickState()
+            self.refreshToolbarItem(.joystick)
+            let alert = NSAlert()
+            if case C64APIError.inputUnavailable = error {
+                alert.messageText = "Joystick Forwarding Unavailable"
+                alert.informativeText = "This device's firmware cannot take joystick input over the network. On a Commodore 64 Ultimate, update to firmware 1.2 or newer."
+            } else {
+                alert.messageText = "Joystick forwarding stopped"
+                alert.informativeText = error.localizedDescription
+            }
+            alert.beginSheetModal(for: window)
+        }
+        connection.joystickForwarder?.onControllersChanged = { [weak self] in
+            self?.refreshToolbarItem(.joystick)
+        }
+        restoreJoystickState()
     }
 
     // MARK: - Keyboard Forwarding
 
     func handleKeyDown(with event: NSEvent) -> Bool {
+        // Leave menu shortcuts to the menu bar rather than typing them on the C64.
+        guard !event.modifierFlags.contains(.command) else { return false }
+
+        // The joystick keys go to the joystick, not to the C64 keyboard.
+        if connection.joystickForwarder?.handleKey(code: event.keyCode, isDown: true) == true {
+            return true
+        }
+
         guard let forwarder = connection.keyboardForwarder, forwarder.isEnabled else {
             return false
         }
-
-        // Leave menu shortcuts to the menu bar rather than typing them on the C64.
-        guard !event.modifierFlags.contains(.command) else { return false }
 
         let shifted = event.modifierFlags.contains(.shift)
         let inputs: [String]
@@ -129,11 +153,18 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
     }
 
     func handleKeyUp(with event: NSEvent) -> Bool {
-        connection.keyboardForwarder?.release(code: event.keyCode) == true
+        let joystick = connection.joystickForwarder?.handleKey(code: event.keyCode, isDown: false) == true
+        let keyboard = connection.keyboardForwarder?.release(code: event.keyCode) == true
+        return joystick || keyboard
     }
 
     func windowDidResignKey(_ notification: Notification) {
         connection.keyboardForwarder?.releaseHeldKeys()
+        connection.joystickForwarder?.isWindowActive = false
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        connection.joystickForwarder?.isWindowActive = true
     }
 
 
@@ -213,7 +244,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
                 .flexibleSpace,
                 .newScratchpad, .runFile,
                 .flexibleSpace,
-                .keyboard,
+                .keyboard, .joystick,
                 .flexibleSpace,
                 .takeScreenshot, .toggleRecording,
                 .flexibleSpace,
@@ -239,7 +270,7 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         [
             .toggleSidebar, .sidebarTrackingSeparator,
-            .newScratchpad, .runFile, .keyboard,
+            .newScratchpad, .runFile, .keyboard, .joystick,
             .flexibleSpace,
             .pauseResume, .resetMachine, .rebootMachine, .powerOff,
             .toggleDebugPanel, .takeScreenshot, .toggleRecording,
@@ -259,6 +290,16 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
         case .keyboard:
             let isOn = connection.keyboardForwarder?.isEnabled == true
             return makeToolbarItem(itemIdentifier, label: "Send Keyboard", icon: isOn ? "keyboard.fill" : "keyboard", action: #selector(toggleKeyboard))
+        case .joystick:
+            let isOn = connection.joystickForwarder?.isEnabled == true
+            let item = NSMenuToolbarItem(itemIdentifier: itemIdentifier)
+            item.label = "Send Joystick"
+            item.toolTip = "Send Joystick"
+            item.isBordered = true
+            item.showsIndicator = true
+            item.image = NSImage(systemSymbolName: isOn ? "gamecontroller.fill" : "gamecontroller", accessibilityDescription: "Send Joystick")
+            item.menu = makeJoystickMenu()
+            return item
         case .resetMachine:
             return makeToolbarItem(itemIdentifier, label: "Reset", icon: "arrow.counterclockwise", action: #selector(resetTapped))
         case .rebootMachine:
@@ -357,6 +398,92 @@ final class DeviceWindowController: NSWindowController, NSToolbarDelegate {
             }
         }
         refreshToolbarItem(.keyboard)
+    }
+
+    // MARK: - Joystick Forwarding
+
+    private func makeJoystickMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        guard let forwarder = connection.joystickForwarder else { return menu }
+
+        func add(_ title: String, _ action: Selector?, isOn: Bool = false, tag: Int = 0) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.tag = tag
+            item.state = isOn ? .on : .off
+            item.isEnabled = action != nil
+            menu.addItem(item)
+        }
+
+        add("Send Joystick to C64", #selector(toggleJoystick), isOn: forwarder.isEnabled)
+        menu.addItem(.separator())
+        add("Control Port 1", #selector(selectJoystickPort(_:)), isOn: forwarder.port == 1, tag: 1)
+        add("Control Port 2", #selector(selectJoystickPort(_:)), isOn: forwarder.port == 2, tag: 2)
+        menu.addItem(.separator())
+        add("Use Arrow Keys and Space", #selector(toggleJoystickKeys), isOn: forwarder.usesArrowKeys)
+        menu.addItem(.separator())
+        let names = forwarder.controllerNames
+        if names.isEmpty {
+            add("No Game Controller Connected", nil)
+        } else {
+            add("\(names[0]) on Port \(forwarder.port)", nil)
+            if names.count > 1 {
+                add("\(names[1]) on Port \(forwarder.otherPort)", nil)
+            }
+        }
+        return menu
+    }
+
+    @objc private func toggleJoystick() {
+        guard let forwarder = connection.joystickForwarder else { return }
+        if !forwarder.isEnabled, connection.keyboardForwarder?.usesKernalBuffer == true {
+            // The keyboard forwarder already found that this firmware has no input API.
+            forwarder.onError?(C64APIError.inputUnavailable)
+            return
+        }
+        forwarder.isEnabled.toggle()
+        saveJoystickState()
+        refreshToolbarItem(.joystick)
+    }
+
+    @objc private func selectJoystickPort(_ sender: NSMenuItem) {
+        connection.joystickForwarder?.port = sender.tag
+        saveJoystickState()
+        refreshToolbarItem(.joystick)
+    }
+
+    @objc private func toggleJoystickKeys() {
+        connection.joystickForwarder?.usesArrowKeys.toggle()
+        saveJoystickState()
+        refreshToolbarItem(.joystick)
+    }
+
+    private func joystickStateKey(_ name: String) -> String? {
+        guard let client = connection.apiClient else { return nil }
+        return "joystick_\(name)-\(client.baseURL)"
+    }
+
+    private func saveJoystickState() {
+        guard let forwarder = connection.joystickForwarder,
+              let enabledKey = joystickStateKey("enabled"),
+              let portKey = joystickStateKey("port") else { return }
+        let defaults = UserDefaults.standard
+        defaults.set(forwarder.isEnabled, forKey: enabledKey)
+        defaults.set(forwarder.port, forKey: portKey)
+        defaults.set(!forwarder.usesArrowKeys, forKey: "joystick_arrow_keys_off")
+    }
+
+    private func restoreJoystickState() {
+        guard let forwarder = connection.joystickForwarder,
+              let enabledKey = joystickStateKey("enabled"),
+              let portKey = joystickStateKey("port") else { return }
+        let defaults = UserDefaults.standard
+        forwarder.usesArrowKeys = !defaults.bool(forKey: "joystick_arrow_keys_off")
+        if defaults.integer(forKey: portKey) == 1 { forwarder.port = 1 }
+        forwarder.isWindowActive = window?.isKeyWindow == true
+        forwarder.isEnabled = defaults.bool(forKey: enabledKey)
+        refreshToolbarItem(.joystick)
     }
 
     private var keyboardStateKey: String? {
@@ -507,6 +634,7 @@ extension DeviceWindowController: NSWindowDelegate {
 extension NSToolbarItem.Identifier {
     static let runFile = NSToolbarItem.Identifier("runFile")
     static let keyboard = NSToolbarItem.Identifier("keyboard")
+    static let joystick = NSToolbarItem.Identifier("joystick")
     static let resetMachine = NSToolbarItem.Identifier("resetMachine")
     static let rebootMachine = NSToolbarItem.Identifier("rebootMachine")
     static let powerOff = NSToolbarItem.Identifier("powerOff")

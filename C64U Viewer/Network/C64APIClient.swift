@@ -314,6 +314,19 @@ final class C64APIClient: Sendable {
         }
     }
 
+    struct JoystickChange {
+        let port: Int
+        let inputs: [String]
+        let transition: KeyboardTransition
+    }
+
+    /// Presses or releases joystick inputs (`up`, `down`, `left`, `right`, `fire`, `fire2`, `fire3`) on port 1 or 2.
+    func sendJoystickChanges(_ changes: [JoystickChange]) async throws {
+        try await sendInputEvents(changes.map {
+            InputEvent(kind: "joystick", inputs: $0.inputs, transition: $0.transition, port: $0.port)
+        })
+    }
+
     func releaseAllInputs() async throws {
         try await sendInputEvents([InputEvent(kind: "release_all")])
     }
@@ -322,6 +335,7 @@ final class C64APIClient: Sendable {
         var kind = "keyboard"
         var inputs: [String]?
         var transition: KeyboardTransition?
+        var port: Int?
     }
 
     private func sendInputEvents(_ events: [InputEvent]) async throws {
