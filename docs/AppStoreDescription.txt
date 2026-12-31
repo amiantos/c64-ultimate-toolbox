@@ -69,7 +69,7 @@ Create and save your own CRT presets with 13 independently adjustable shader par
 
 -- Requirements --
 - A Commodore 64 Ultimate device on your local network
-- macOS 26 or later
+- macOS 15 or later
 - Toolbox Mode requires FTP File Service and Web Remote Control Service enabled on the device
 
 --
@@ -81,7 +81,8 @@ C64 Ultimate Toolbox 2.1 uses the new input features of Commodore 64 Ultimate fi
 - Better Keyboard Forwarding: On firmware 1.2 or newer, your keys are pressed and released like the real keyboard, so you can hold them down, and they work in games and in the Ultimate menu. Page Up is RESTORE, and the key strip has a RUN/STOP + RESTORE button. Older firmware keeps working as before.
 - Joystick Forwarding: Use the arrow keys and Space as a joystick, or connect an Xbox, PlayStation, or other game controller. Keyboard and controller work at the same time, and a second controller drives the other control port. Requires firmware 1.2 or newer.
 - Mouse Forwarding: Click the picture to capture your mouse and use it as a Commodore 1351 mouse. Press Control-Option to release it. Requires firmware 1.2.1 or newer.
-- Clearer Errors: When the device refuses a request, the app now shows the reason the device gave.
+- Open Device Returns: Closing your last device window brings the Open Device screen back automatically, and so does clicking the Dock icon when no windows are open.
+- Clearer Errors: When the device refuses a request, the app now shows the reason the device gave. If streams can't start because the device is connected by both Wi-Fi and Ethernet, the app tells you to turn the device's Wi-Fi off.
 - Bug fixes in the debug monitor and SID file uploads.
 
 --
