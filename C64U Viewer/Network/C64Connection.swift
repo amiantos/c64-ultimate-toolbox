@@ -165,7 +165,7 @@ final class C64Connection {
                 startStreams()
                 finish(true)
             } catch let error as C64APIError {
-                if case .httpError(403) = error {
+                if case .httpError(403, _) = error {
                     self.connectionError = "Incorrect password"
                 } else {
                     self.connectionError = error.localizedDescription
@@ -250,7 +250,7 @@ final class C64Connection {
                 }
             } catch let error as C64APIError {
                 Log.error("Stream start error: \(error.localizedDescription)")
-                if case .httpError(500) = error {
+                if case .httpError(500, _) = error {
                     self.connectionError = "Unable to start streams. Make sure your Ultimate device is connected to Ethernet."
                 } else {
                     self.connectionError = error.localizedDescription

@@ -222,7 +222,11 @@ final class DebugMonitorViewController: NSViewController, NSTextViewDelegate {
             return
         }
         let endAddr = args.count > 1 ? (parseHex(args[1]) ?? startAddr + 0xFF) : startAddr + 0xFF
-        let length = min(endAddr - startAddr + 1, 0x1000)
+        guard let length = rangeLength(from: startAddr, to: endAddr, limit: 0x1000) else {
+            appendOutput("Error: Invalid address range")
+            showPrompt()
+            return
+        }
 
         guard let client = connection.apiClient else {
             appendOutput("Error: Not connected")
@@ -263,7 +267,11 @@ final class DebugMonitorViewController: NSViewController, NSTextViewDelegate {
             return
         }
         let endAddr = args.count > 1 ? (parseHex(args[1]) ?? startAddr + 0x3F) : startAddr + 0x3F
-        let length = min(endAddr - startAddr + 1, 0x1000)
+        guard let length = rangeLength(from: startAddr, to: endAddr, limit: 0x1000) else {
+            appendOutput("Error: Invalid address range")
+            showPrompt()
+            return
+        }
 
         guard let client = connection.apiClient else {
             appendOutput("Error: Not connected")
@@ -305,7 +313,11 @@ final class DebugMonitorViewController: NSViewController, NSTextViewDelegate {
             return
         }
 
-        let length = endAddr - startAddr + 1
+        guard let length = rangeLength(from: startAddr, to: endAddr) else {
+            appendOutput("Error: Invalid address range")
+            showPrompt()
+            return
+        }
         Task {
             do {
                 let data = try await client.readMem(address: startAddr, length: length)
@@ -349,7 +361,11 @@ final class DebugMonitorViewController: NSViewController, NSTextViewDelegate {
             return
         }
 
-        let length = endAddr - startAddr + 1
+        guard let length = rangeLength(from: startAddr, to: endAddr) else {
+            appendOutput("Error: Invalid address range")
+            showPrompt()
+            return
+        }
         let data = Data(repeating: fillByte, count: length)
 
         Task {
@@ -417,10 +433,19 @@ final class DebugMonitorViewController: NSViewController, NSTextViewDelegate {
 
     // MARK: - Helpers
 
+    /// Parses a C64 address, $0000-$FFFF.
     private func parseHex(_ str: String?) -> Int? {
         guard let str, !str.isEmpty else { return nil }
         let cleaned = str.hasPrefix("$") ? String(str.dropFirst()) : str
-        return Int(cleaned, radix: 16)
+        guard let value = Int(cleaned, radix: 16), (0...0xFFFF).contains(value) else { return nil }
+        return value
+    }
+
+    /// The number of bytes from `start` through `end`, stopping at $FFFF and at `limit` bytes.
+    /// Nil when `end` is below `start`. The firmware refuses a request that runs past $FFFF.
+    private func rangeLength(from start: Int, to end: Int, limit: Int = 0x10000) -> Int? {
+        guard end >= start else { return nil }
+        return min(min(end, 0xFFFF) - start + 1, limit)
     }
 }
 
