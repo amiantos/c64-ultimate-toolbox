@@ -252,6 +252,10 @@ final class C64Connection {
                 Log.error("Stream start error: \(error.localizedDescription)")
                 if case .httpError(500, _) = error {
                     self.connectionError = "Unable to start streams. Make sure your Ultimate device is connected to Ethernet."
+                } else if case .httpError(_, let message?) = error, message.contains("Host Resolve") {
+                    // The firmware answers "Network Host Resolve Error" for every stream target while
+                    // its Wi-Fi and Ethernet are both connected (seen on C64U firmware 1.2.1).
+                    self.connectionError = "The device could not reach this Mac to start the streams. If the device is connected by both Wi-Fi and Ethernet, turn its Wi-Fi off: streaming only works over Ethernet."
                 } else {
                     self.connectionError = error.localizedDescription
                 }

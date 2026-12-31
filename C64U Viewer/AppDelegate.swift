@@ -19,6 +19,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, DeviceWindowController
         false
     }
 
+    /// Clicking the Dock icon with no windows open shows Open Device.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { showOpenDeviceWindow() }
+        return true
+    }
+
     // MARK: - Main Menu
 
     private func setupMainMenu() {
@@ -126,7 +132,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, DeviceWindowController
     // MARK: - Open Device
 
     @objc func showOpenDeviceWindow(_ sender: Any? = nil) {
-        if let existing = openDeviceWindowController {
+        // A closed Open Device window has stopped scanning for devices, so only reuse a visible one.
+        if let existing = openDeviceWindowController, existing.window?.isVisible == true {
             existing.window?.makeKeyAndOrderFront(nil)
             return
         }
@@ -149,6 +156,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, DeviceWindowController
     func deviceWindowDidClose(_ controller: DeviceWindowController) {
         deviceWindowControllers.removeAll { $0 === controller }
         NotificationCenter.default.post(name: .deviceListDidChange, object: nil)
+
+        // With the last device closed, bring back Open Device so there is a way to connect again.
+        // Deferred, because this is called while the device window is still closing.
+        if deviceWindowControllers.isEmpty {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.deviceWindowControllers.isEmpty else { return }
+                self.showOpenDeviceWindow()
+            }
+        }
     }
 
     // MARK: - BASIC Scratchpad Windows
