@@ -238,7 +238,9 @@ final class C64Connection {
         }
         Task {
             do {
-                if let localIP = getLocalIPAddress() {
+                // The address this Mac uses to reach the device, not just any address it has.
+                let deviceHost = URL(string: client.baseURL)?.host
+                if let localIP = deviceHost.flatMap({ getLocalIPAddress(reaching: $0) }) ?? getLocalIPAddress() {
                     try await client.startStream("video", clientIP: localIP, port: videoPort)
                     try await client.startStream("audio", clientIP: localIP, port: audioPort)
                     self.streamsActive = true
