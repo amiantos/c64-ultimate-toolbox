@@ -18,7 +18,7 @@ Browse and manage files on your C64U device via FTP. Navigate directories, uploa
 Write and edit Commodore BASIC programs on your Mac with a dedicated scratchpad. Load sample programs, save your work as .bas files, and send programs directly to your C64U for immediate execution. Open multiple scratchpads at once for different projects.
 
 -- CRT Effects --
-Choose from 8 built-in presets — from a subtle Home CRT to a classic P1 Green phosphor monitor, an Old TV with heavy scanlines, or a clean Arcade cabinet look. Every effect parameter is fully adjustable: scanlines, bloom, blur, phosphor masks (aperture grille, shadow mask, slot mask), screen curvature, vignette, color tinting, and phosphor afterglow with realistic per-channel decay. The CRT shader renders at your window size — just resize the window to your preferred resolution.
+Choose from 8 built-in presets — from a subtle Home CRT to a classic P1 Green phosphor monitor, an Old TV with heavy scanlines, or a clean Arcade cabinet look. Every effect parameter is fully adjustable: scanlines, bloom, blur, phosphor masks (aperture grille, shadow mask, slot mask), screen curvature, vignette, color tinting, and phosphor afterglow with realistic per-channel decay. Save as many of your own presets as you like. The CRT shader renders at your window size — just resize the window to your preferred resolution.
 
 -- Device Control --
 In Toolbox Mode, a full toolbar gives you direct access to:
@@ -43,27 +43,11 @@ Play C64 games from your Mac. Use the arrow keys and Space as a joystick, or con
 -- Capture --
 Take PNG screenshots or record video with all CRT effects baked in. Recordings are saved as MOV files with H.264 video and synchronized audio.
 
--- Customizable --
-Create and save your own CRT presets with 13 independently adjustable shader parameters. All settings update in real time so you can dial in exactly the look you want.
-
--- Features --
-- Two connection modes: passive Viewer and full-featured Toolbox
-- File manager with drag-and-drop upload, download, and disk image creation
-- BASIC scratchpad with sample programs and direct-to-device execution
-- Remote debug monitor
-- Real-time video and audio streaming over your local network
-- REST API integration with device info, file runners, and machine control
-- Keyboard forwarding with on-screen C64 key strip
-- Joystick forwarding from the keyboard and game controllers
-- Mouse forwarding with pointer capture
+-- And More --
 - Automatic network scanning to discover devices on your LAN
-- 8 built-in CRT effect presets with full customization
-- Unlimited custom presets
-- Screenshot and video recording with effects applied
-- Audio balance control to correct stereo imbalance
-- Volume control with mute toggle
-- Supports both PAL and NTSC formats
 - Password-protected device support with saved credentials
+- Audio balance and volume controls
+- Supports both PAL and NTSC formats
 - Live FPS counter
 - Pure native macOS app — no external dependencies
 
