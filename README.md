@@ -36,7 +36,7 @@ Demo Video (Recorded for App Review): [https://youtu.be/_2wJO2wOGm8](https://you
 - Joystick forwarding requires C64 Ultimate firmware 1.2 or newer, and mouse forwarding requires 1.2.1 or newer. Keyboard forwarding works on older firmware too, in BASIC and programs that read keys through the KERNAL.
 
 ## Download
-- [Download C64 Ultimate Toolbox v2.0.1 for macOS 15 and later](https://amiantos.s3.amazonaws.com/c64-ultimate-toolbox-v2.0.1.zip)
+- [Download C64 Ultimate Toolbox v2.1 for macOS 15 and later](https://amiantos.s3.amazonaws.com/c64-ultimate-toolbox-v2.1.zip)
 - Or, [Purchase C64 Ultimate Toolbox on the App Store](https://apps.apple.com/us/app/c64-ultimate-toolbox/id6760209871?mt=12) for automatic updates.
 
 ## Building
