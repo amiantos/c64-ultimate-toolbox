@@ -5,18 +5,19 @@ This is a guide walking through how to get C64 Ultimate Toolbox working with you
 ## Requirements
 
 * A **Commodore 64 Ultimate** (C64U) or **Ultimate 64** connected to your local network via **Ethernet**
-* A Mac running **macOS 26** or later, connected to the same local network (Ethernet or Wi-Fi)
+* A Mac running **macOS 15** or later, connected to the same local network (Ethernet or Wi-Fi)
 * Both devices must be on the **same local network**
 * **Toolbox Mode** requires **FTP File Service** and **Web Remote Control Service** enabled on the device
+* **Joystick forwarding** requires C64 Ultimate firmware **1.2** or newer, and **mouse forwarding** requires **1.2.1** or newer
 
-> **Note:** The C64U must use its Ethernet port for streaming. Wi-Fi on the C64U does not support the data stream feature. Your Mac can connect via Wi-Fi, but Ethernet on both sides is recommended for the most stable connection.
+> **Note:** The C64U must use its Ethernet port for streaming. Wi-Fi on the C64U does not support the data stream feature, and having the C64U's Wi-Fi connected at the same time as Ethernet can stop the streams from starting, so turn the C64U's Wi-Fi off. Your Mac can connect via Wi-Fi, but Ethernet on both sides is recommended for the most stable connection.
 
 ## Connection Modes
 
 C64 Ultimate Toolbox offers two ways to connect:
 
 * **Viewer Mode** — Passively listens for video and audio streams. You manually start the streams on the C64U. No API connection needed.
-* **Toolbox Mode** — Connects to the C64U's REST API and FTP server for automatic stream setup, file browsing and transfer, device control, and keyboard forwarding.
+* **Toolbox Mode** — Connects to the C64U's REST API and FTP server for automatic stream setup, file browsing and transfer, device control, and keyboard, joystick, and mouse forwarding.
 
 ---
 
@@ -29,7 +30,7 @@ Toolbox Mode gives you full control of your C64U from your Mac — automatic str
 On your Commodore 64 Ultimate:
 
 1. Bring up your **Ultimate Menu** (multi-function up or C= + RESTORE).
-2. Navigate to **"Network Services"** and press **RETURN**.
+2. Navigate to **"Network Services"** (called **"Network Services & Timezone"** on firmware 1.2 and newer) and press **RETURN**.
 3. Enable **"FTP File Service"** — set it to **"Enabled"**.
 4. Enable **"Web Remote Control Service"** — set it to **"Enabled"**.
 5. If you have set a network password, note it down — you'll need it to connect.
@@ -47,6 +48,14 @@ On your Commodore 64 Ultimate:
 If your device doesn't appear automatically, use **Manual Connect** by entering the IP address and clicking **Connect**.
 
 > **Tip:** To find your C64U's IP address manually, open the Ultimate Menu, navigate to **"Wired Network Setup"**, and check the **"Active IP address"**.
+
+### 3. Keyboard, Joystick, and Mouse
+
+Three toolbar buttons send input from your Mac to the C64:
+
+* **Send Keyboard** — Your Mac keyboard becomes the C64 keyboard. An on-screen strip adds C64-specific keys, Escape is RUN/STOP, and Page Up is RESTORE. On firmware 1.2 or newer, keys can be held down and work in games and in the Ultimate menu.
+* **Send Joystick** — The arrow keys and Space become a joystick, and so does a connected Xbox, PlayStation, or other game controller (d-pad or left stick, with A or X as fire). Both work at the same time. Choose **Control Port 1** or **2** from the button's menu; most games use port 2. A second controller drives the other port.
+* **Send Mouse** — Click the picture to capture your mouse and use it as a Commodore 1351 mouse in control port 1. Press **Control-Option** to release it.
 
 ---
 
@@ -104,6 +113,10 @@ Your recent Viewer Mode sessions are saved for quick reconnection.
 
 * The C64U must be connected via **Ethernet** for streaming. Wi-Fi does not support data streams.
 
+**"The device could not reach this Mac to start the streams" error:**
+
+* This happens when the C64U is connected by **both Wi-Fi and Ethernet**. Turn the C64U's Wi-Fi off and connect again.
+
 **No video appears (Viewer Mode):**
 
 * Make sure you have started the **VIC Stream** in the Ultimate Menu, pointed at your Mac's IP address.
@@ -128,8 +141,21 @@ Your recent Viewer Mode sessions are saved for quick reconnection.
 
 **Keyboard forwarding not working:**
 
-* Keyboard forwarding only works with programs that read input through the KERNAL (BASIC, text editors, etc.). Most games and the Ultimate menu read the keyboard hardware directly and will not respond.
+* On C64 Ultimate firmware **1.2** or newer, keyboard forwarding works everywhere, including games and the Ultimate menu.
+* On older firmware, it only works with programs that read input through the KERNAL (BASIC, text editors, etc.). Most games and the Ultimate menu read the keyboard hardware directly and will not respond. Updating the firmware fixes this.
 * Make sure the keyboard is enabled — look for the blue **KB** indicator in the status bar.
+
+**Joystick or mouse forwarding says it is unavailable:**
+
+* Joystick forwarding needs C64 Ultimate firmware **1.2** or newer, and mouse forwarding needs **1.2.1** or newer.
+
+**Game controller not showing in the Send Joystick menu:**
+
+* Connect the controller to your Mac over Bluetooth or USB first; it appears in the menu once macOS sees it.
+
+**Joystick does nothing in a game:**
+
+* Try the other control port from the **Send Joystick** menu. Most games use port 2, but some use port 1.
 
 **File manager not connecting:**
 

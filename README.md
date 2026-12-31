@@ -45,7 +45,7 @@ Open `C64 Ultimate Toolbox.xcodeproj` in Xcode and build. No package dependencie
 
 ## Usage
 
-Connect your Ultimate device to your network, then choose a mode when you open a device:
+See the [Quick Start Guide](docs/QuickStartGuide.md) for full setup steps and troubleshooting. In short, connect your Ultimate device to your network by Ethernet, then choose a mode when you open a device:
 
 - **Toolbox Mode** — Enable **FTP File Service** and **Web Remote Control Service** in the device's Network Services menu, then connect to the device by its IP address.
 - **Viewer Mode** — In the Ultimate menu, press F1 and go to Streams, then enter your Mac's IP address under each stream. The app shows your Mac's IP address in the connection window.
