@@ -95,7 +95,7 @@ This app connects to a Commodore 64 Ultimate retro computing device on the local
 
 1. Viewer Mode: Listens for UDP video/audio streams broadcast by the device. No outbound connections — it simply receives data.
 
-2. Toolbox Mode: Connects to the device's HTTP REST API and FTP server to start/stop streams, browse and transfer files, load programs, control the machine, and forward keyboard input. The app automatically scans the local network to discover devices. Connection requires the device's IP address and optionally a password.
+2. Toolbox Mode: Connects to the device's HTTP REST API and FTP server to start/stop streams, browse and transfer files, load programs, control the machine, and forward keyboard, joystick, game controller, and mouse input. The app automatically scans the local network to discover devices. Connection requires the device's IP address and optionally a password.
 
 You need a Commodore 64 Ultimate device to see the app fully working. Please see the attached video for a demonstration.
 
@@ -113,6 +113,12 @@ Required to listen for incoming UDP video and audio stream data from the Commodo
 
 com.apple.security.files.user-selected.read-write
 Required to save screenshots (PNG) and video recordings (MOV) to user-chosen locations on disk, to select SID/MOD/PRG/CRT files for loading onto the device, and to open and save BASIC scratchpad files.
+
+com.apple.security.device.usb
+Required to read input from game controllers (Xbox, PlayStation, and similar) connected over USB, through Apple's GameController framework. The Send Joystick feature forwards controller input to the Commodore 64 Ultimate device as joystick input. The app does not access any other USB devices.
+
+com.apple.security.device.bluetooth
+Required to read input from game controllers (Xbox, PlayStation, and similar) connected over Bluetooth, through Apple's GameController framework, for the same Send Joystick feature. The app does not access any other Bluetooth devices and does not use CoreBluetooth directly.
 
 --
 
